@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор зимнего пропуска</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: #fff;
+}
+.container {
+    max-width: 960px;
+    margin: 20px auto;
+    background: rgba(0,0,0,0.55);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.5);
+}
+h1 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 24px;
+}
+.controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+input, button {
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    font-size: 16px;
+}
+input {
+    width: 200px;
+    text-align: center;
+}
+button {
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    color: #fff;
+    cursor: pointer;
+}
+.result {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 17px;
+}
+.success { color: #4cff4c; font-weight: bold; }
+.fail { color: #ff5c5c; font-weight: bold; }
+
+.table-wrapper {
+    overflow-x: auto;
+    margin-top: 20px;
+}
+table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+}
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+    text-align: center;
+    white-space: nowrap;
+}
+th {
+    background: rgba(255,255,255,0.1);
+}
+
+@media (max-width: 600px) {
+    .controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    input, button {
+        width: 100%;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>📊 Калькулятор зимнего пропуска</h1>
+
+<div class="controls">
+    <input type="number" id="levelInput" min="1" max="114" placeholder="Текущий уровень">
+    <input type="number" id="expInput" min="0" placeholder="EXP на уровне">
+    <input type="number" id="todayExpInput" min="0" placeholder="EXP за сегодня">
+    <button onclick="calculate()">Рассчитать</button>
+</div>
+
+<div id="summary" class="result"></div>
+
+<div class="table-wrapper">
+<table id="table" style="display:none;">
+<thead>
+<tr>
+    <th>Дата</th>
+    <th>EXP за день</th>
+    <th>Уровень</th>
+    <th>Прогресс</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
+
+<script>
+function expForLevel(level) {
+    return 1000 + (level - 1) * 100;
+}
+
+function dailyLimit(date) {
+    return (date.getMonth() === 0 && date.getDate() <= 12) ? 12000 : 6000;
+}
+
+function calculateMissingExp(level, exp) {
+    let missing = 0;
+    let lvl = level;
+    let curExp = exp;
+    while (lvl < 115) {
+        missing += expForLevel(lvl) - curExp;
+        lvl++;
+        curExp = 0;
+    }
+    return missing;
+}
+
+function calculate() {
+    const startLevel = parseInt(document.getElementById('levelInput').value);
+    const startExp = parseInt(document.getElementById('expInput').value) || 0;
+    const todayFarmed = parseInt(document.getElementById('todayExpInput').value) || 0;
+
+    if (!startLevel || startLevel < 1 || startLevel >= 115) {
+        alert("Уровень должен быть от 1 до 114");
+        return;
+    }
+    if (startExp >= expForLevel(startLevel)) {
+        alert("EXP превышает лимит уровня");
+        return;
+    }
+
+    let currentLevel = startLevel;
+    let currentExp = startExp;
+
+    const tbody = document.querySelector("#table tbody");
+    tbody.innerHTML = "";
+
+    let date = new Date();
+    date.setHours(0,0,0,0);
+    const today = new Date(date);
+    const endDate = new Date(date.getFullYear(), 1, 28);
+
+    let finishDate = null;
+
+    while (date <= endDate && currentLevel < 115) {
+        const limit = dailyLimit(date);
+        let gained = limit;
+
+        if (date.toDateString() === today.toDateString()) {
+            if (todayFarmed > limit) {
+                alert("EXP за сегодня превышает дневной лимит");
+                return;
+            }
+            gained = limit - todayFarmed;
+        }
+
+        const todayGain = gained;
+
+        while (gained > 0 && currentLevel < 115) {
+            const need = expForLevel(currentLevel) - currentExp;
+            if (gained >= need) {
+                gained -= need;
+                currentLevel++;
+                currentExp = 0;
+            } else {
+                currentExp += gained;
+                gained = 0;
+            }
+        }
+
+        const row = document.createElement("tr");
+        row.innerHTML = `
+            <td>${date.toLocaleDateString()}</td>
+            <td>${todayGain}</td>
+            <td>${currentLevel}</td>
+            <td>${currentLevel < 115 ? `${currentExp}/${expForLevel(currentLevel)}` : "MAX"}</td>
+        `;
+        tbody.appendChild(row);
+
+        if (currentLevel >= 115 && !finishDate) {
+            finishDate = new Date(date);
+        }
+
+        date.setDate(date.getDate() + 1);
+    }
+
+    document.getElementById("table").style.display = "table";
+    const summary = document.getElementById("summary");
+
+    if (currentLevel >= 115) {
+        summary.innerHTML = `
+        <div class="success">
+            ✅ Пропуск закрыт<br>
+            📅 ${finishDate.toLocaleDateString()}
+        </div>`;
+        return;
+    }
+
+    // ===== КЕЙСЫ =====
+    const missingExp = calculateMissingExp(currentLevel, currentExp);
+
+    // обычные кейсы
+    let normalCases = 0;
+    for (let lvl = startLevel; lvl <= 97; lvl++) {
+        if (lvl >= 3 && lvl % 2 === 1) normalCases++;
+    }
+    const normalExp = normalCases * 1000;
+
+    // кейсы с машинами
+    const carLevels = [14, 30, 44, 60, 74, 90, 105];
+    const carCases = carLevels.filter(l => l >= startLevel).length;
+    const carExp = carCases * 5000;
+
+    // усилитель
+    let remainingExp = missingExp - normalExp - carExp;
+    if (remainingExp < 0) remainingExp = 0;
+
+    const boosterCaseExp = 1000;
+    const boosterCases = Math.ceil(remainingExp / boosterCaseExp);
+
+    summary.innerHTML = `
+    <div class="fail">
+        ❌ Не успеваете закрыть пропуск за ежедневные задания<br><br>
+
+        Не хватает: <b>${missingExp}</b> EXP<br><br>
+
+        Для закрытия пропуска необходимо продать:<br>
+        🧰 Обычные кейсы: ${normalCases} → ${normalExp} EXP<br>
+        🚗 Кейсы с машин: ${carCases} → ${carExp} EXP<br>
+        ⚡ Кейсы из усилителя: ${boosterCases} → ${boosterCases * boosterCaseExp} EXP
+    </div>`;
+}
+</script>
+
+</body>
+</html>
