@@ -126,7 +126,7 @@ function calculateMissingExp(level, exp) {
     let missing = 0;
     let lvl = level;
     let curExp = exp;
-    while (lvl < 115) {
+    while (lvl <= 115) {
         missing += expForLevel(lvl) - curExp;
         lvl++;
         curExp = 0;
