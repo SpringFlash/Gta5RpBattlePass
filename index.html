@@ -212,18 +212,6 @@ function calculate() {
     document.getElementById("table").style.display = "table";
     const summary = document.getElementById("summary");
 
-    if (currentLevel === 115 && currentExp >= expForLevel(115)) {
-        summary.innerHTML = `
-        <div class="success">
-            ✅ Пропуск закрыт<br>
-            📅 ${finishDate.toLocaleDateString()}
-        </div>`;
-        return;
-    }
-
-    // ===== КЕЙСЫ =====
-    const missingExp = calculateMissingExp(currentLevel, currentExp);
-
     // обычные кейсы
     let normalCases = 0;
     for (let lvl = startLevel; lvl <= 97; lvl++) {
@@ -235,6 +223,35 @@ function calculate() {
     const carLevels = [14, 30, 44, 60, 74, 90, 105];
     const carCases = carLevels.filter(l => l >= startLevel).length;
     const carExp = carCases * 5000;
+
+    const daysLeft = (endDate.valueOf() - today.valueOf()) / 86400000
+    const boostersCount = daysLeft / 8
+    const fullBoosters = Math.floor(boostersCount)
+    const remainingDays = daysLeft % 8
+    const casesFromFullBoosters = fullBoosters * 4
+    const casesFromLastBooster = remainingDays >= 5 ? remainingDays - 4 : 0
+    const boosterCasesLeft = casesFromFullBoosters + casesFromLastBooster
+
+    if (currentLevel === 115 && currentExp >= expForLevel(115)) {
+        summary.innerHTML = `
+        <div class="success">
+            ✅ Пропуск закрыт<br>
+            📅 ${finishDate.toLocaleDateString()}<br><br>
+
+            Можно еще слить кейсов:<br>
+            🧰 Обычные кейсы: ${normalCases} → ${normalExp} EXP<br>
+            🚗 Кейсы с машин: ${carCases} → ${carExp} EXP<br>
+            <br>
+            ⚡ Усилителей можно еще приобрести: ~${boostersCount}шт.<br>
+            ⚡ Кейсов с усилителей от текущего дня: ~${boosterCasesLeft} → ~${boosterCasesLeft * 1000} EXP<br>
+        </div>`;
+        return;
+    }
+
+    // ===== КЕЙСЫ =====
+    const missingExp = calculateMissingExp(currentLevel, currentExp);
+
+
 
     // усилитель
     let remainingExp = missingExp - normalExp - carExp;
@@ -249,10 +266,13 @@ function calculate() {
 
         Не хватает: <b>${missingExp}</b> EXP<br><br>
 
-        Для закрытия пропуска необходимо продать:<br>
+        Для закрытия пропуска необходимо продать кейсов на ${missingExp}:<br>
         🧰 Обычные кейсы: ${normalCases} → ${normalExp} EXP<br>
         🚗 Кейсы с машин: ${carCases} → ${carExp} EXP<br>
-        ⚡ Кейсы из усилителя: ${boosterCases} → ${boosterCases * boosterCaseExp} EXP
+        ⚡ Кейсы из усилителя: ${boosterCases} → ${boosterCases * boosterCaseExp} EXP<br>
+        <br>
+        ⚡ Усилителей можно еще приобрести: ~${boostersCount}шт.<br>
+        ⚡ Кейсов с усилителей от текущего дня: ~${boosterCasesLeft} → ~${boosterCasesLeft * 1000} EXP<br>
     </div>`;
 }
 </script>
