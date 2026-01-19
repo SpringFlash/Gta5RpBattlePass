@@ -115,7 +115,7 @@ th {
 
 <script>
 function expForLevel(level) {
-    return 1000 + (level - 1) * 100;
+    return 1000 + (level - 2) * 100;
 }
 
 function dailyLimit(date) {
@@ -126,7 +126,7 @@ function calculateMissingExp(level, exp) {
     let missing = 0;
     let lvl = level;
     let curExp = exp;
-    while (lvl <= 115) {
+    while (lvl < 115 || (lvl === 115 && curExp < expForLevel(115))) {
         missing += expForLevel(lvl) - curExp;
         lvl++;
         curExp = 0;
@@ -139,8 +139,8 @@ function calculate() {
     const startExp = parseInt(document.getElementById('expInput').value) || 0;
     const todayFarmed = parseInt(document.getElementById('todayExpInput').value) || 0;
 
-    if (!startLevel || startLevel < 1 || startLevel >= 115) {
-        alert("Уровень должен быть от 1 до 114");
+    if (!startLevel || startLevel < 2 || startLevel > 115) {
+        alert("Уровень должен быть от 2 до 115");
         return;
     }
     if (startExp >= expForLevel(startLevel)) {
@@ -161,7 +161,7 @@ function calculate() {
 
     let finishDate = null;
 
-    while (date <= endDate && currentLevel < 115) {
+    while (date <= endDate && currentLevel <= 115 && !(currentLevel === 115 && currentExp >= expForLevel(115))) {
         const limit = dailyLimit(date);
         let gained = limit;
 
@@ -175,12 +175,18 @@ function calculate() {
 
         const todayGain = gained;
 
-        while (gained > 0 && currentLevel < 115) {
+        while (gained > 0 && (currentLevel < 115 || (currentLevel === 115 && currentExp < expForLevel(115)))) {
             const need = expForLevel(currentLevel) - currentExp;
             if (gained >= need) {
                 gained -= need;
-                currentLevel++;
-                currentExp = 0;
+                if (currentLevel < 115) {
+                    currentLevel++;
+                    currentExp = 0;
+                } else {
+                    // уровень 115 полностью закрыт
+                    currentExp = expForLevel(115);
+                    gained = 0;
+                }
             } else {
                 currentExp += gained;
                 gained = 0;
@@ -192,11 +198,11 @@ function calculate() {
             <td>${date.toLocaleDateString()}</td>
             <td>${todayGain}</td>
             <td>${currentLevel}</td>
-            <td>${currentLevel < 115 ? `${currentExp}/${expForLevel(currentLevel)}` : "MAX"}</td>
+            <td>${currentLevel < 115 || currentExp < expForLevel(currentLevel) ? `${currentExp}/${expForLevel(currentLevel)}`: "MAX"}</td>
         `;
         tbody.appendChild(row);
 
-        if (currentLevel >= 115 && !finishDate) {
+        if (currentLevel === 115 && currentExp >= expForLevel(115) && !finishDate) {
             finishDate = new Date(date);
         }
 
@@ -206,7 +212,7 @@ function calculate() {
     document.getElementById("table").style.display = "table";
     const summary = document.getElementById("summary");
 
-    if (currentLevel >= 115) {
+    if (currentLevel === 115 && currentExp >= expForLevel(115)) {
         summary.innerHTML = `
         <div class="success">
             ✅ Пропуск закрыт<br>
